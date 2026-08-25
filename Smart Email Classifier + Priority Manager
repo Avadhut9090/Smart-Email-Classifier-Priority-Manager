@@ -1,0 +1,255 @@
+import re
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+
+
+
+
+emails = [
+    
+    "Meeting scheduled with the project team tomorrow",
+    "Please review the project report",
+    "Deadline for submitting the assignment is Friday",
+    "Client meeting at 10 AM",
+    "Please send the updated project documents",
+
+    
+    "Hey, are we meeting for dinner tonight?",
+    "Happy birthday! Have a wonderful day",
+    "Let's go for a movie this weekend",
+    "Can you call me when you are free?",
+    "Family dinner is planned for Sunday",
+
+    
+    "Get 50% off on all products today",
+    "Special discount available for you",
+    "Buy one get one free",
+    "Limited time offer - shop now",
+    "Exclusive sale starts today",
+
+    
+    "Congratulations! You have won a lottery",
+    "You are the lucky winner of a million dollars",
+    "Claim your free prize now",
+    "You have won a free vacation",
+    "Send your bank details to receive your reward",
+
+    
+    "Your bank statement is ready",
+    "Your credit card payment is due",
+    "Transaction alert: money has been transferred",
+    "Your monthly account statement",
+    "Your loan payment is due tomorrow",
+
+    
+    "Urgent: Your account requires immediate attention",
+    "Important security alert for your account",
+    "Your password will expire today",
+    "Immediate action required",
+    "Critical issue detected in your account"
+]
+
+labels = [
+    "Work", "Work", "Work", "Work", "Work",
+    "Personal", "Personal", "Personal", "Personal", "Personal",
+    "Promotions", "Promotions", "Promotions", "Promotions", "Promotions",
+    "Spam", "Spam", "Spam", "Spam", "Spam",
+    "Finance", "Finance", "Finance", "Finance", "Finance",
+    "Important", "Important", "Important", "Important", "Important"
+]
+
+
+
+
+model = Pipeline([
+    (
+        "tfidf",
+        TfidfVectorizer(
+            lowercase=True,
+            stop_words="english",
+            ngram_range=(1, 2)
+        )
+    ),
+    (
+        "classifier",
+        LogisticRegression(max_iter=1000)
+    )
+])
+
+
+
+model.fit(emails, labels)
+
+
+
+
+def calculate_priority(subject, body, category, confidence):
+    """
+    Calculate email priority based on:
+    - Important keywords
+    - Email category
+    - ML confidence
+    """
+
+    text = (subject + " " + body).lower()
+
+    high_priority_words = [
+        "urgent",
+        "immediately",
+        "immediate action",
+        "critical",
+        "asap",
+        "security alert",
+        "deadline",
+        "payment due",
+        "account suspended",
+        "password expires",
+        "action required"
+    ]
+
+    medium_priority_words = [
+        "meeting",
+        "project",
+        "report",
+        "invoice",
+        "payment",
+        "reminder",
+        "appointment"
+    ]
+
+    
+    if any(word in text for word in high_priority_words):
+        return "HIGH", 90
+
+    
+    if category == "Important":
+        return "HIGH", 85
+
+    
+    if category == "Finance":
+        return "MEDIUM", 70
+
+    
+    if category == "Work":
+        if any(word in text for word in medium_priority_words):
+            return "MEDIUM", 65
+        return "LOW", 45
+
+    
+    if category == "Spam":
+        return "LOW", 5
+
+    if category == "Promotions":
+        return "LOW", 20
+
+    
+    if category == "Personal":
+        return "LOW", 35
+
+    
+    score = int(confidence * 100)
+
+    if score >= 80:
+        return "MEDIUM", score
+
+    return "LOW", score
+
+
+
+
+def classify_email(subject, body):
+    text = subject + " " + body
+
+    
+    category = model.predict([text])[0]
+
+    
+    probabilities = model.predict_proba([text])[0]
+
+    confidence = max(probabilities)
+
+    
+    priority, priority_score = calculate_priority(
+        subject,
+        body,
+        category,
+        confidence
+    )
+
+    return {
+        "subject": subject,
+        "category": category,
+        "priority": priority,
+        "priority_score": priority_score,
+        "confidence": round(confidence * 100, 2)
+    }
+
+
+
+
+test_emails = [
+    {
+        "subject": "Urgent: Project deadline tomorrow",
+        "body": "Please submit the final project report immediately."
+    },
+    {
+        "subject": "50% Discount Today!",
+        "body": "Shop now and get a huge discount on all products."
+    },
+    {
+        "subject": "Bank Payment Due",
+        "body": "Your credit card payment is due tomorrow."
+    },
+    {
+        "subject": "Dinner this weekend",
+        "body": "Would you like to meet for dinner on Saturday?"
+    },
+    {
+        "subject": "Congratulations!",
+        "body": "You have won one million dollars. Claim your prize now."
+    }
+]
+
+
+
+
+def display_result(result):
+    print("\n" + "=" * 50)
+
+    print("Subject       :", result["subject"])
+    print("Category      :", result["category"])
+    print("Priority      :", result["priority"])
+    print("Priority Score:", result["priority_score"])
+    print("Confidence    :", f'{result["confidence"]}%')
+
+    print("=" * 50)
+
+
+for email in test_emails:
+    result = classify_email(
+        email["subject"],
+        email["body"]
+    )
+
+    display_result(result)
+
+
+
+
+while True:
+
+    print("\nSmart Email Classifier")
+    print("----------------------")
+
+    subject = input("Enter email subject (or type 'exit'): ")
+
+    if subject.lower() == "exit":
+        print("Program closed.")
+        break
+
+    body = input("Enter email body: ")
+
+    result = classify_email(subject, body)
+
+    display_result(result)
